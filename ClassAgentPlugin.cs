@@ -219,6 +219,7 @@ namespace ClassAgent
             _requestCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             var context = new AgentToolContext
             {
+                UiDispatcher = Application.Current?.Dispatcher,
                 CanvasInk = _canvas,
                 CanvasElements = _canvasElements,
                 Screenshot = _screenshot,
