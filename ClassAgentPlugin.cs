@@ -31,7 +31,6 @@ namespace ClassAgent
         private IWhiteboardDocumentService _whiteboard;
         private SmartWhiteboardService _smartWhiteboard;
         private ICanvasElementService _canvasElements;
-        private IInkTextService _inkText;
         private IScreenshotService _screenshot;
         private IScreenElementService _screenElements;
         private ICanvasCoordinateService _coordinates;
@@ -67,7 +66,6 @@ namespace ClassAgent
             _window = host.GetService<IWindowService>();
             _whiteboard = host.GetService<IWhiteboardDocumentService>();
             _canvasElements = host.GetService<ICanvasElementService>();
-            _inkText = host.GetService<IInkTextService>();
             _screenshot = host.GetService<IScreenshotService>();
             _screenElements = host.GetService<IScreenElementService>();
             _coordinates = host.GetService<ICanvasCoordinateService>();
@@ -226,7 +224,6 @@ namespace ClassAgent
                 Screenshot = _screenshot,
                 ScreenElements = _screenElements,
                 Coordinates = _coordinates,
-                InkText = _inkText,
                 Window = _window,
                 Whiteboard = _whiteboard,
                 PowerPoint = _powerPoint,
@@ -293,7 +290,6 @@ namespace ClassAgent
         internal IThemeService ThemeService => _theme;
         internal ICanvasInkService CanvasService => _canvas;
         internal IWindowService WindowService => _window;
-        internal IInkTextService InkTextService => _inkText;
         internal IScreenElementService ScreenElementService => _screenElements;
         internal ICanvasCoordinateService CoordinateService => _coordinates;
 
