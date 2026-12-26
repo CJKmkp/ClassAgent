@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using ClassAgent.Screen;
 using ClassAgent.Whiteboard;
 using Ink_Canvas.Plugins;
@@ -18,6 +19,7 @@ namespace ClassAgent.Agent
     {
         public ICanvasInkService CanvasInk { get; set; }
         public ICanvasElementService CanvasElements { get; set; }
+        public Dispatcher UiDispatcher { get; set; }
         public IScreenshotService Screenshot { get; set; }
         public IScreenElementService ScreenElements { get; set; }
         public ICanvasCoordinateService Coordinates { get; set; }
@@ -243,21 +245,39 @@ namespace ClassAgent.Agent
             if (!await ConfirmAsync(context, "插入 SVG 板书文字", Math.Max(1, text.Length)).ConfigureAwait(false))
                 return AgentToolResult.Fail("用户取消了板书插入");
 
-            var canvasSize = context.CanvasInk.CanvasSize;
-            var maxWidth = canvasSize.Width > 0 ? canvasSize.Width * 0.7 : 900;
-            if (TryGetNumber(args, "maxWidth", out var requestedWidth) && requestedWidth > 0)
-                maxWidth = Math.Min(maxWidth, requestedWidth);
-            var fontSize = TryGetNumber(args, "fontSize", out var requestedSize)
-                ? Math.Max(12, Math.Min(96, requestedSize)) : 32;
+            // Tool handlers resume on a worker thread after ConfigureAwait(false).
+            // All WPF visual creation and host-canvas access must run on the host STA dispatcher.
+            var dispatcher = context.UiDispatcher;
+            if (dispatcher == null || dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished
+                || dispatcher.Thread.GetApartmentState() != ApartmentState.STA)
+                return AgentToolResult.Fail("宿主 WPF STA UI 线程不可用，无法插入 SVG 板书");
+
             var color = GetString(args, "color");
             var fontFamily = GetString(args, "fontFamily");
-            var element = new SvgTextCanvasElement(text, maxWidth, fontSize,
-                string.IsNullOrWhiteSpace(color) ? "#FF202020" : color,
-                string.IsNullOrWhiteSpace(fontFamily) ? "SimSun" : fontFamily);
-            var position = new Point(
-                Math.Max(0, (canvasSize.Width - element.Width) / 2),
-                Math.Max(0, (canvasSize.Height - element.Height) / 2));
-            if (!context.CanvasElements.InsertElement(element, position))
+            var fontSize = TryGetNumber(args, "fontSize", out var requestedSize)
+                ? Math.Max(12, Math.Min(96, requestedSize)) : 32;
+
+            var inserted = await dispatcher.InvokeAsync(() =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                // CanvasSize and InsertElement are host UI services; keep both on the same dispatcher
+                // as the FrameworkElement being created below.
+                var canvasSize = context.CanvasInk.CanvasSize;
+                var maxWidth = canvasSize.Width > 0 ? canvasSize.Width * 0.7 : 900;
+                if (TryGetNumber(args, "maxWidth", out var requestedWidth) && requestedWidth > 0)
+                    maxWidth = Math.Min(maxWidth, requestedWidth);
+
+                var element = new SvgTextCanvasElement(text, maxWidth, fontSize,
+                    string.IsNullOrWhiteSpace(color) ? "#FF202020" : color,
+                    string.IsNullOrWhiteSpace(fontFamily) ? "SimSun" : fontFamily);
+                var position = new Point(
+                    Math.Max(0, (canvasSize.Width - element.Width) / 2),
+                    Math.Max(0, (canvasSize.Height - element.Height) / 2));
+                return context.CanvasElements.InsertElement(element, position);
+            }, DispatcherPriority.Normal, cancellationToken).Task.ConfigureAwait(false);
+
+            if (!inserted)
                 return AgentToolResult.Fail("SVG 板书插入失败（请检查当前白板页是否已冻结）");
 
             return new AgentToolResult
