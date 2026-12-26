@@ -44,22 +44,16 @@ namespace ClassAgent.Whiteboard
 
             var contentWidth = Math.Max(120, maxWidth - _padding * 2);
             var lines = WrapText(PlainText, contentWidth);
+            _lineHeight = _fontSize * 1.45;
             var y = _padding;
-            var measuredLineHeight = _fontSize * 1.45;
             foreach (var line in lines)
             {
-                var formatted = CreateFormattedText(line);
-                _lineHeight = 0; // assigned below after all metrics are known
-                _lines.Add(new TextLine { Text = line, Formatted = formatted, Top = y });
-                y += Math.Max(measuredLineHeight, formatted.Height + _fontSize * 0.2);
-            }
-
-            _lineHeight = Math.Max(measuredLineHeight, _fontSize * 1.2);
-            // Recompute stable baselines using a consistent line-height.
-            y = _padding;
-            foreach (var line in _lines)
-            {
-                line.Top = y;
+                _lines.Add(new TextLine
+                {
+                    Text = line,
+                    Formatted = CreateFormattedText(line),
+                    Top = y
+                });
                 y += _lineHeight;
             }
 
