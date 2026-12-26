@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using ClassAgent.Screen;
+using ClassAgent.Whiteboard;
 using Ink_Canvas.Plugins;
 
 namespace ClassAgent.Agent
@@ -20,7 +21,6 @@ namespace ClassAgent.Agent
         public IScreenshotService Screenshot { get; set; }
         public IScreenElementService ScreenElements { get; set; }
         public ICanvasCoordinateService Coordinates { get; set; }
-        public IInkTextService InkText { get; set; }
         public IWindowService Window { get; set; }
         public IWhiteboardDocumentService Whiteboard { get; set; }
         public IPowerPointService PowerPoint { get; set; }
@@ -126,9 +126,9 @@ namespace ClassAgent.Agent
             registry.Register("select_canvas_tool", "Select Pen, Select, Eraser, StrokeEraser, Shape or Roaming.",
                 "{\"type\":\"object\",\"required\":[\"tool\"],\"properties\":{\"tool\":{\"type\":\"string\",\"enum\":[\"pen\",\"select\",\"eraser\",\"strokeEraser\",\"shape\",\"roaming\"]}}}",
                 true, SelectCanvasToolAsync);
-            registry.Register("write_text_as_ink", "Write a short explanation or board note as real canvas ink in SimSun (standard Songti).",
-                "{\"type\":\"object\",\"required\":[\"text\"],\"properties\":{\"text\":{\"type\":\"string\",\"maxLength\":2000},\"fontSize\":{\"type\":\"number\"}}}",
-                true, WriteTextAsInkAsync);
+            registry.Register("write_text_as_svg", "Insert classroom board text as selectable SVG vector text, not ink strokes.",
+                "{\"type\":\"object\",\"required\":[\"text\"],\"properties\":{\"text\":{\"type\":\"string\",\"maxLength\":2000},\"fontSize\":{\"type\":\"number\",\"minimum\":12,\"maximum\":96},\"maxWidth\":{\"type\":\"number\"},\"fontFamily\":{\"type\":\"string\"},\"color\":{\"type\":\"string\"}}}",
+                true, WriteTextAsSvgAsync);
             registry.Register("draw_annotation_plan", "Draw validated rectangles, circles, arrows, highlights or underlines on the canvas.",
                 "{\"type\":\"object\",\"required\":[\"coordinateSpace\",\"marks\"],\"properties\":{\"coordinateSpace\":{\"type\":\"string\"},\"marks\":{\"type\":\"array\"}}}",
                 true, DrawAnnotationPlanAsync);
@@ -231,21 +231,41 @@ namespace ClassAgent.Agent
                 : AgentToolResult.Fail("画布工具切换失败");
         }
 
-        private static async Task<AgentToolResult> WriteTextAsInkAsync(JsonElement args,
+        private static async Task<AgentToolResult> WriteTextAsSvgAsync(JsonElement args,
             AgentToolContext context, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var text = GetString(args, "text");
             if (string.IsNullOrWhiteSpace(text) || text.Length > 2000)
                 return AgentToolResult.Fail("板书文字为空或过长");
-            if (context.InkText == null) return AgentToolResult.Fail("文字墨迹服务不可用");
-            if (!await ConfirmAsync(context, "写入板书文字", Math.Max(1, text.Length)).ConfigureAwait(false))
-                return AgentToolResult.Fail("用户取消了板书写入");
-            var options = new PluginInkTextOptions { FontFamily = "SimSun", FallbackFontFamilies = "SimSun,宋体" };
-            if (TryGetNumber(args, "fontSize", out var fontSize)) options.FontSize = fontSize;
-            var ok = context.InkText.TryInsertTextAsInk(text, null, options);
-            return ok
-                ? new AgentToolResult { Success = true, Mutated = true, Content = "板书已写入画布" }
-                : AgentToolResult.Fail("板书写入失败（可能画布已冻结）");
+            if (context.CanvasElements == null || context.CanvasInk == null)
+                return AgentToolResult.Fail("画布元素服务不可用");
+            if (!await ConfirmAsync(context, "插入 SVG 板书文字", Math.Max(1, text.Length)).ConfigureAwait(false))
+                return AgentToolResult.Fail("用户取消了板书插入");
+
+            var canvasSize = context.CanvasInk.CanvasSize;
+            var maxWidth = canvasSize.Width > 0 ? canvasSize.Width * 0.7 : 900;
+            if (TryGetNumber(args, "maxWidth", out var requestedWidth) && requestedWidth > 0)
+                maxWidth = Math.Min(maxWidth, requestedWidth);
+            var fontSize = TryGetNumber(args, "fontSize", out var requestedSize)
+                ? Math.Max(12, Math.Min(96, requestedSize)) : 32;
+            var color = GetString(args, "color");
+            var fontFamily = GetString(args, "fontFamily");
+            var element = new SvgTextCanvasElement(text, maxWidth, fontSize,
+                string.IsNullOrWhiteSpace(color) ? "#FF202020" : color,
+                string.IsNullOrWhiteSpace(fontFamily) ? "SimSun" : fontFamily);
+            var position = new Point(
+                Math.Max(0, (canvasSize.Width - element.Width) / 2),
+                Math.Max(0, (canvasSize.Height - element.Height) / 2));
+            if (!context.CanvasElements.InsertElement(element, position))
+                return AgentToolResult.Fail("SVG 板书插入失败（请检查当前白板页是否已冻结）");
+
+            return new AgentToolResult
+            {
+                Success = true,
+                Mutated = true,
+                Content = $"已将 {text.Length} 个字符作为 SVG 矢量文字插入白板（非墨迹 Stroke）"
+            };
         }
 
         private static async Task<AgentToolResult> DrawAnnotationPlanAsync(JsonElement args,

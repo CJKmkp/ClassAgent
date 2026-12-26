@@ -244,7 +244,7 @@ namespace ClassAgent.Views
         private async void WriteBoardButton_Click(object sender, RoutedEventArgs e)
         {
             NavigationViewRoot.SelectedItem = ChatNavigationItem;
-            InputBox.Text = "请把当前讲解整理成适合课堂板书的标题、步骤和结论，并以墨迹写入画布。";
+            InputBox.Text = "请把当前讲解整理成适合课堂板书的标题、步骤和结论，并以 SVG 矢量文字插入白板。";
             await SendCurrentPromptAsync().ConfigureAwait(true);
         }
 
