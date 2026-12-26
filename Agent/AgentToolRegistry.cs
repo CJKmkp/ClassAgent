@@ -46,6 +46,39 @@ namespace ClassAgent.Agent
 
     internal sealed class AgentToolRegistry
     {
+        private sealed class ScreenElementSnapshotJson
+        {
+            public ScreenElementInfoJson Element { get; set; }
+            public List<ScreenElementInfoJson> Ancestors { get; set; } = new List<ScreenElementInfoJson>();
+        }
+
+        private sealed class ScreenElementInfoJson
+        {
+            public string Name { get; set; }
+            public string AutomationId { get; set; }
+            public string ControlType { get; set; }
+            public string LocalizedControlType { get; set; }
+            public string ClassName { get; set; }
+            public string FrameworkId { get; set; }
+            public string Value { get; set; }
+            public ScreenRectangleJson BoundingRectangle { get; set; }
+            public bool IsEnabled { get; set; }
+            public bool IsOffscreen { get; set; }
+            // Native handles are represented as strings because they are not portable JSON numbers.
+            public string WindowHandle { get; set; }
+            public int ProcessId { get; set; }
+            public int Depth { get; set; }
+            public List<ScreenElementInfoJson> Children { get; set; } = new List<ScreenElementInfoJson>();
+        }
+
+        private sealed class ScreenRectangleJson
+        {
+            public bool IsEmpty { get; set; }
+            public double? X { get; set; }
+            public double? Y { get; set; }
+            public double? Width { get; set; }
+            public double? Height { get; set; }
+        }
         private static readonly JsonSerializerOptions AnnotationJsonOptions = new JsonSerializerOptions
         {
             PropertyNameCaseInsensitive = true
@@ -200,8 +233,55 @@ namespace ClassAgent.Agent
             }
             return Task.FromResult(snapshot?.Element == null
                 ? AgentToolResult.Fail("没有读取到屏幕元素")
-                : AgentToolResult.Ok(JsonSerializer.Serialize(snapshot)));
+                : AgentToolResult.Ok(JsonSerializer.Serialize(ToJsonSafeSnapshot(snapshot))));
         }
+
+        private static ScreenElementSnapshotJson ToJsonSafeSnapshot(PluginScreenElementSnapshot snapshot)
+        {
+            return new ScreenElementSnapshotJson
+            {
+                Element = ToJsonSafeElement(snapshot.Element),
+                Ancestors = snapshot.Ancestors?.Select(ToJsonSafeElement).Where(x => x != null).ToList()
+                    ?? new List<ScreenElementInfoJson>()
+            };
+        }
+
+        private static ScreenElementInfoJson ToJsonSafeElement(PluginScreenElementInfo element)
+        {
+            if (element == null) return null;
+
+            var bounds = element.BoundingRectangle;
+            var isEmpty = bounds.IsEmpty;
+            return new ScreenElementInfoJson
+            {
+                Name = element.Name ?? "",
+                AutomationId = element.AutomationId ?? "",
+                ControlType = element.ControlType ?? "",
+                LocalizedControlType = element.LocalizedControlType ?? "",
+                ClassName = element.ClassName ?? "",
+                FrameworkId = element.FrameworkId ?? "",
+                Value = element.Value ?? "",
+                BoundingRectangle = new ScreenRectangleJson
+                {
+                    IsEmpty = isEmpty,
+                    X = !isEmpty ? ToFiniteJsonNumber(bounds.X) : null,
+                    Y = !isEmpty ? ToFiniteJsonNumber(bounds.Y) : null,
+                    Width = !isEmpty ? ToFiniteJsonNumber(bounds.Width) : null,
+                    Height = !isEmpty ? ToFiniteJsonNumber(bounds.Height) : null
+                },
+                IsEnabled = element.IsEnabled,
+                IsOffscreen = element.IsOffscreen,
+                WindowHandle = "0x" + unchecked((ulong)element.WindowHandle.ToInt64())
+                    .ToString("X", CultureInfo.InvariantCulture),
+                ProcessId = element.ProcessId,
+                Depth = element.Depth,
+                Children = element.Children?.Select(ToJsonSafeElement).Where(x => x != null).ToList()
+                    ?? new List<ScreenElementInfoJson>()
+            };
+        }
+
+        private static double? ToFiniteJsonNumber(double value)
+            => double.IsFinite(value) ? value : (double?)null;
 
         private static Task<AgentToolResult> GetCanvasStateAsync(JsonElement args,
             AgentToolContext context, CancellationToken cancellationToken)
