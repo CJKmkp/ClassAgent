@@ -208,10 +208,29 @@ namespace ClassAgent.Agent
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (context.CanvasInk == null) return Task.FromResult(AgentToolResult.Fail("画布服务不可用"));
+
+            // System.Text.Json rejects NaN and +/-Infinity by default. WPF can expose
+            // non-finite dimensions before the canvas has completed its first layout.
+            // Keep the rest of the canvas state readable and represent unavailable
+            // dimensions as JSON null instead of failing the whole tool response.
+            double? canvasWidth = null;
+            double? canvasHeight = null;
+            try
+            {
+                var canvasSize = context.CanvasInk.CanvasSize;
+                canvasWidth = ToJsonSafeDimension(canvasSize.Width);
+                canvasHeight = ToJsonSafeDimension(canvasSize.Height);
+            }
+            catch (Exception ex)
+            {
+                context.Log?.Invoke("Could not read canvas dimensions: " + ex.Message);
+            }
+
             var state = new
             {
-                canvasWidth = context.CanvasInk.CanvasSize.Width,
-                canvasHeight = context.CanvasInk.CanvasSize.Height,
+                canvasWidth,
+                canvasHeight,
+                canvasSizeAvailable = canvasWidth.HasValue && canvasHeight.HasValue,
                 strokeCount = context.CanvasInk.GetStrokes()?.Count ?? 0,
                 isPenMode = context.CanvasInk.IsPenMode,
                 isPageFrozen = context.CanvasInk.IsPageFrozen,
@@ -220,6 +239,9 @@ namespace ClassAgent.Agent
             };
             return Task.FromResult(AgentToolResult.Ok(JsonSerializer.Serialize(state)));
         }
+
+        private static double? ToJsonSafeDimension(double value)
+            => double.IsFinite(value) && value >= 0 ? value : (double?)null;
 
         private static async Task<AgentToolResult> SelectCanvasToolAsync(JsonElement args,
             AgentToolContext context, CancellationToken cancellationToken)
