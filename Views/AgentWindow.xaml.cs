@@ -31,6 +31,7 @@ namespace ClassAgent.Views
         {
             InitializeComponent();
             MessageList.ItemsSource = _lines;
+            UpdateArchiveButtonState();
             Loaded += AgentWindow_Loaded;
         }
 
@@ -306,6 +307,7 @@ namespace ClassAgent.Views
                 }
             }
             ArchiveButton.IsEnabled = !_isSending && hasContent;
+            if (ClearButton != null) ClearButton.IsEnabled = !_isSending;
         }
 
         private void ClearButton_Click(object sender, RoutedEventArgs e)
