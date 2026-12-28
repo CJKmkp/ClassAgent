@@ -109,6 +109,13 @@ jobs:
           Copy-Item $manifestPath (Join-Path $staging "manifest.json")
           Copy-Item (Join-Path $outDir $entrance) (Join-Path $staging $entrance)
           Copy-Item (Join-Path $outDir $deps) (Join-Path $staging $deps)
+
+          # System.Speech is a plugin-private runtime dependency. The host does not
+          # provide it, so it must be shipped in the .icpx package beside the plugin.
+          $speech = Join-Path $outDir "System.Speech.dll"
+          if (-not (Test-Path $speech)) { throw "缺少插件运行时依赖：System.Speech.dll" }
+          Copy-Item $speech (Join-Path $staging "System.Speech.dll")
+
           $icon = Join-Path $outDir "icon.png"
           if (Test-Path $icon) { Copy-Item $icon (Join-Path $staging "icon.png") }
 
@@ -120,7 +127,7 @@ jobs:
           $zip = [System.IO.Compression.ZipFile]::OpenRead($icpxPath)
           try { $entries = @($zip.Entries | ForEach-Object { $_.FullName }) }
           finally { $zip.Dispose() }
-          $expected = @("manifest.json", $entrance, $deps)
+          $expected = @("manifest.json", $entrance, $deps, "System.Speech.dll")
           if (Test-Path (Join-Path $staging "icon.png")) { $expected += "icon.png" }
           $unexpected = $entries | Where-Object { $_ -notin $expected }
           if ($unexpected) { throw "包内出现意外文件：$($unexpected -join ', ')" }
