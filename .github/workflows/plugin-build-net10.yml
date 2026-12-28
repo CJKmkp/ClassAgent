@@ -112,10 +112,10 @@ jobs:
 
           # System.Speech is a plugin-private runtime dependency. The host does not
           # provide it, so it must be shipped in the .icpx package beside the plugin.
-          $speechCandidates = @(Get-ChildItem (Join-Path $pluginRoot "bin") -Recurse -File -Filter "System.Speech.dll" |
+          $speechCandidates = @(Get-ChildItem $outDir -Recurse -File -Filter "System.Speech.dll" |
             Sort-Object @{ Expression = { if ($_.FullName -like "*\\runtimes\\win\\lib\\*") { 0 } else { 1 } } }, FullName)
           if (-not $speechCandidates) {
-            throw "缺少插件运行时依赖：System.Speech.dll（已搜索 $pluginRoot\\bin）"
+            throw "缺少插件运行时依赖：System.Speech.dll（已搜索 $outDir 及其子目录）"
           }
           $speech = $speechCandidates[0].FullName
           Copy-Item $speech (Join-Path $staging "System.Speech.dll")
