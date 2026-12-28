@@ -110,29 +110,48 @@ jobs:
           Copy-Item (Join-Path $outDir $entrance) (Join-Path $staging $entrance)
           Copy-Item (Join-Path $outDir $deps) (Join-Path $staging $deps)
 
-          # System.Speech is a plugin-private runtime dependency. The host does not
-          # provide it, so it must be shipped in the .icpx package beside the plugin.
-          $speechCandidates = @(Get-ChildItem $outDir -Recurse -File -Filter "System.Speech.dll" |
-            Sort-Object @{ Expression = { if ($_.FullName -match '[\\/]runtimes[\\/]win[\\/]lib[\\/]') { 0 } else { 1 } } }, FullName)
+          # Package every plugin-private managed runtime assembly. The .deps.json
+          # contains references to NuGet assemblies (for example iNKORE UI), but
+          # the host plugin loader does not probe the NuGet cache. Ship the DLLs
+          # beside the plugin entry assembly so WPF BAML can resolve them.
+          $runtimeAssemblies = @(Get-ChildItem $outDir -Recurse -File -Filter "*.dll" |
+            Where-Object {
+              $_.Name -notin @("InkCanvas.PluginSdk.dll", "InkCanvas.Controls.dll")
+            } | Sort-Object FullName)
 
-          # Some SDK/package combinations record the runtime asset in deps.json
-          # but do not copy it to the project output. Fall back to the restored
-          # NuGet package cache instead of failing to produce an otherwise valid package.
-          if (-not $speechCandidates) {
+          foreach ($assembly in $runtimeAssemblies) {
+            $destination = Join-Path $staging $assembly.Name
+            if (Test-Path $destination) {
+              $existingHash = (Get-FileHash $destination -Algorithm SHA256).Hash
+              $incomingHash = (Get-FileHash $assembly.FullName -Algorithm SHA256).Hash
+              if ($existingHash -ne $incomingHash) {
+                throw "运行时依赖存在同名冲突：$($assembly.Name)"
+              }
+              continue
+            }
+            Copy-Item $assembly.FullName $destination
+          }
+
+          # System.Speech may be represented as a NuGet runtime asset without
+          # being copied to the build output by some SDK/package combinations.
+          if (-not (Test-Path (Join-Path $staging "System.Speech.dll"))) {
             $nugetRoot = $env:NUGET_PACKAGES
             if (-not $nugetRoot) { $nugetRoot = Join-Path $env:USERPROFILE ".nuget\\packages" }
             $speechPackageRoot = Join-Path $nugetRoot "system.speech"
-            if (Test-Path $speechPackageRoot) {
-              $speechCandidates = @(Get-ChildItem $speechPackageRoot -Recurse -File -Filter "System.Speech.dll" |
-                Sort-Object FullName)
+            $speech = Get-ChildItem $speechPackageRoot -Recurse -File -Filter "System.Speech.dll" |
+              Sort-Object FullName | Select-Object -First 1
+            if (-not $speech) {
+              throw "缺少插件运行时依赖：System.Speech.dll"
+            }
+            Copy-Item $speech.FullName (Join-Path $staging "System.Speech.dll")
+          }
+
+          $requiredRuntimeAssemblies = @("System.Speech.dll", "iNKORE.UI.WPF.Modern.Controls.dll")
+          foreach ($assemblyName in $requiredRuntimeAssemblies) {
+            if (-not (Test-Path (Join-Path $staging $assemblyName))) {
+              throw "插件包缺少必需运行时程序集：$assemblyName"
             }
           }
-          if (-not $speechCandidates) {
-            throw "缺少插件运行时依赖：System.Speech.dll（已搜索 $outDir 和 NuGet system.speech 缓存）"
-          }
-          $speech = $speechCandidates[0].FullName
-          Copy-Item $speech (Join-Path $staging "System.Speech.dll")
-          Write-Host "Packaged System.Speech from $speech"
 
           $icon = Join-Path $outDir "icon.png"
           if (Test-Path $icon) { Copy-Item $icon (Join-Path $staging "icon.png") }
@@ -145,12 +164,11 @@ jobs:
           $zip = [System.IO.Compression.ZipFile]::OpenRead($icpxPath)
           try { $entries = @($zip.Entries | ForEach-Object { $_.FullName }) }
           finally { $zip.Dispose() }
-          $expected = @("manifest.json", $entrance, $deps, "System.Speech.dll")
-          if (Test-Path (Join-Path $staging "icon.png")) { $expected += "icon.png" }
-          $unexpected = $entries | Where-Object { $_ -notin $expected }
-          if ($unexpected) { throw "包内出现意外文件：$($unexpected -join ', ')" }
-          $missing = $expected | Where-Object { $_ -notin $entries }
-          if ($missing) { throw "包内缺少文件：$($missing -join ', ')" }
+          $expected = @(Get-ChildItem $staging -File | ForEach-Object { $_.Name } | Sort-Object)
+          $actual = @($entries | Sort-Object)
+          if (($expected -join "|") -ne ($actual -join "|")) {
+            throw "包内容与 staging 不一致。Expected=[$($expected -join ', ')]; Actual=[$($actual -join ', ')]"
+          }
           $hash = (Get-FileHash $icpxPath -Algorithm SHA256).Hash.ToLower()
           "icpx_path=$icpxName" >> $env:GITHUB_OUTPUT
           "sha256=$hash" >> $env:GITHUB_OUTPUT
