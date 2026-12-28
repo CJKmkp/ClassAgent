@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using ClassAgent.Config;
 using ClassAgent.Resources;
 
@@ -14,10 +15,14 @@ namespace ClassAgent.Views
         private bool _loaded;
         private CancellationTokenSource _modelFetchCancellation;
         public ClassAgentPlugin Plugin { get; set; }
+        public event Action<string> ModelChanged;
 
         public SettingsView()
         {
             InitializeComponent();
+            ModelCombo.SelectionChanged += ModelCombo_SelectionChanged;
+            ModelCombo.AddHandler(TextBoxBase.TextChangedEvent,
+                new TextChangedEventHandler(ModelCombo_TextChanged));
             Loaded += (_, __) => LoadSettings();
             Unloaded += (_, __) => _modelFetchCancellation?.Cancel();
         }
@@ -39,6 +44,19 @@ namespace ClassAgent.Views
             SelectComboByTag(ProtocolCombo, provider?.Protocol.ToString());
             SelectComboByTag(ConfirmationCombo, config.ConfirmationMode.ToString());
             _loaded = true;
+            NotifyModelChanged();
+        }
+
+        private void ModelCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+            => NotifyModelChanged();
+
+        private void ModelCombo_TextChanged(object sender, TextChangedEventArgs e)
+            => NotifyModelChanged();
+
+        private void NotifyModelChanged()
+        {
+            if (_loaded)
+                ModelChanged?.Invoke(ModelCombo.Text?.Trim() ?? "");
         }
 
         private void SaveSettings()
@@ -58,6 +76,7 @@ namespace ClassAgent.Views
                 && Enum.TryParse<ToolConfirmationMode>(confirmation.Tag?.ToString(), out var mode))
                 config.ConfirmationMode = mode;
             Plugin.SaveConfiguration();
+            NotifyModelChanged();
             StatusText.Text = Strings.Get("Settings_Saved");
         }
 
@@ -103,6 +122,7 @@ namespace ClassAgent.Views
                 ModelCombo.ItemsSource = list;
                 ModelCombo.Text = string.IsNullOrWhiteSpace(enteredModel)
                     ? list[0] : enteredModel;
+                NotifyModelChanged();
                 ModelCombo.IsDropDownOpen = true;
                 StatusText.Text = Strings.Get("Settings_ModelsLoaded", list.Count);
             }
