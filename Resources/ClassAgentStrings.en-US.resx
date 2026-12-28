@@ -93,4 +93,6 @@
   <data name="Window_TransferToWhiteboard" xml:space="preserve"><value>Capture problem to whiteboard</value></data>
   <data name="Window_TransferHint" xml:space="preserve"><value>Capture the current problem, enter the whiteboard, and insert it as a scalable problem image.</value></data>
   <data name="Window_TransferFailed" xml:space="preserve"><value>Could not move the problem to the whiteboard</value></data>
+  <data name="Window_Archive" xml:space="preserve"><value>Archive chat</value></data>
+  <data name="Window_Archived" xml:space="preserve"><value>Archived to chat history</value></data>
 </root>
