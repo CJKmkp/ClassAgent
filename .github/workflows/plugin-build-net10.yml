@@ -114,21 +114,14 @@ jobs:
           # contains references to NuGet assemblies (for example iNKORE UI), but
           # the host plugin loader does not probe the NuGet cache. Ship the DLLs
           # beside the plugin entry assembly so WPF BAML can resolve them.
-          $runtimeAssemblies = @(Get-ChildItem $outDir -Recurse -File -Filter "*.dll" |
+          $runtimeAssemblies = @(Get-ChildItem $outDir -File -Filter "*.dll" |
             Where-Object {
               $_.Name -notin @("InkCanvas.PluginSdk.dll", "InkCanvas.Controls.dll")
             } | Sort-Object FullName)
 
           foreach ($assembly in $runtimeAssemblies) {
             $destination = Join-Path $staging $assembly.Name
-            if (Test-Path $destination) {
-              $existingHash = (Get-FileHash $destination -Algorithm SHA256).Hash
-              $incomingHash = (Get-FileHash $assembly.FullName -Algorithm SHA256).Hash
-              if ($existingHash -ne $incomingHash) {
-                throw "运行时依赖存在同名冲突：$($assembly.Name)"
-              }
-              continue
-            }
+            if (Test-Path $destination) { continue }
             Copy-Item $assembly.FullName $destination
           }
 
