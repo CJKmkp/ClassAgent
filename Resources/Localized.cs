@@ -29,6 +29,8 @@ namespace ClassAgent.Resources
         public string Send => Strings.Get("Window_Send");
         public string Stop => Strings.Get("Window_Stop");
         public string Clear => Strings.Get("Window_Clear");
+        public string Archive => Strings.Get("Window_Archive");
+        public string Archived => Strings.Get("Window_Archived");
         public string Capture => Strings.Get("Window_Capture");
         public string Explain => Strings.Get("Window_Explain");
         public string Annotate => Strings.Get("Window_Annotate");
