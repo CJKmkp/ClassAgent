@@ -14,18 +14,36 @@
                              IsExpanded="True">
             <ui:SettingsExpander.Items>
                 <ui:SettingsCard Header="{Binding ProviderName, Source={x:Static ca:Localized.Current}}">
+                    <ui:SettingsCard.Resources>
+                        <ResourceDictionary>
+                            <x:Double x:Key="SettingsCardWrapThreshold">476</x:Double>
+                            <x:Double x:Key="SettingsCardWrapNoIconThreshold">286</x:Double>
+                        </ResourceDictionary>
+                    </ui:SettingsCard.Resources>
                     <ui:SettingsCard.HeaderIcon>
                         <ui:FontIcon Icon="{x:Static ui:SegoeFluentIcons.People}" />
                     </ui:SettingsCard.HeaderIcon>
                     <TextBox x:Name="ProviderNameBox" MinWidth="240" />
                 </ui:SettingsCard>
                 <ui:SettingsCard Header="{Binding BaseUrl, Source={x:Static ca:Localized.Current}}">
+                    <ui:SettingsCard.Resources>
+                        <ResourceDictionary>
+                            <x:Double x:Key="SettingsCardWrapThreshold">476</x:Double>
+                            <x:Double x:Key="SettingsCardWrapNoIconThreshold">286</x:Double>
+                        </ResourceDictionary>
+                    </ui:SettingsCard.Resources>
                     <ui:SettingsCard.HeaderIcon>
                         <ui:FontIcon Icon="{x:Static ui:SegoeFluentIcons.Link}" />
                     </ui:SettingsCard.HeaderIcon>
                     <TextBox x:Name="BaseUrlBox" MinWidth="360" />
                 </ui:SettingsCard>
                 <ui:SettingsCard Header="{Binding ApiKey, Source={x:Static ca:Localized.Current}}">
+                    <ui:SettingsCard.Resources>
+                        <ResourceDictionary>
+                            <x:Double x:Key="SettingsCardWrapThreshold">476</x:Double>
+                            <x:Double x:Key="SettingsCardWrapNoIconThreshold">286</x:Double>
+                        </ResourceDictionary>
+                    </ui:SettingsCard.Resources>
                     <ui:SettingsCard.HeaderIcon>
                         <ui:FontIcon Icon="{x:Static ui:SegoeFluentIcons.Permissions}" />
                     </ui:SettingsCard.HeaderIcon>
@@ -33,6 +51,12 @@
                                  HorizontalAlignment="Right" />
                 </ui:SettingsCard>
                 <ui:SettingsCard Header="{Binding Model, Source={x:Static ca:Localized.Current}}">
+                    <ui:SettingsCard.Resources>
+                        <ResourceDictionary>
+                            <x:Double x:Key="SettingsCardWrapThreshold">476</x:Double>
+                            <x:Double x:Key="SettingsCardWrapNoIconThreshold">286</x:Double>
+                        </ResourceDictionary>
+                    </ui:SettingsCard.Resources>
                     <ui:SettingsCard.HeaderIcon>
                         <ui:FontIcon Icon="{x:Static ui:SegoeFluentIcons.DeveloperTools}" />
                     </ui:SettingsCard.HeaderIcon>
@@ -55,6 +79,12 @@
                     </Grid>
                 </ui:SettingsCard>
                 <ui:SettingsCard Header="{Binding Protocol, Source={x:Static ca:Localized.Current}}">
+                    <ui:SettingsCard.Resources>
+                        <ResourceDictionary>
+                            <x:Double x:Key="SettingsCardWrapThreshold">476</x:Double>
+                            <x:Double x:Key="SettingsCardWrapNoIconThreshold">286</x:Double>
+                        </ResourceDictionary>
+                    </ui:SettingsCard.Resources>
                     <ui:SettingsCard.HeaderIcon>
                         <ui:FontIcon Icon="{x:Static ui:SegoeFluentIcons.Settings}" />
                     </ui:SettingsCard.HeaderIcon>
@@ -67,6 +97,12 @@
         </ui:SettingsExpander>
 
         <ui:SettingsCard Header="{Binding SystemPrompt, Source={x:Static ca:Localized.Current}}">
+                    <ui:SettingsCard.Resources>
+                        <ResourceDictionary>
+                            <x:Double x:Key="SettingsCardWrapThreshold">476</x:Double>
+                            <x:Double x:Key="SettingsCardWrapNoIconThreshold">286</x:Double>
+                        </ResourceDictionary>
+                    </ui:SettingsCard.Resources>
             <ui:SettingsCard.HeaderIcon>
                 <ui:FontIcon Icon="{x:Static ui:SegoeFluentIcons.Message}" />
             </ui:SettingsCard.HeaderIcon>
@@ -79,6 +115,12 @@
                              IsExpanded="False">
             <ui:SettingsExpander.Items>
                 <ui:SettingsCard Header="{Binding PromptExplain, Source={x:Static ca:Localized.Current}}">
+                    <ui:SettingsCard.Resources>
+                        <ResourceDictionary>
+                            <x:Double x:Key="SettingsCardWrapThreshold">476</x:Double>
+                            <x:Double x:Key="SettingsCardWrapNoIconThreshold">286</x:Double>
+                        </ResourceDictionary>
+                    </ui:SettingsCard.Resources>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -95,6 +137,12 @@
                     </Grid>
                 </ui:SettingsCard>
                 <ui:SettingsCard Header="{Binding PromptAnnotate, Source={x:Static ca:Localized.Current}}">
+                    <ui:SettingsCard.Resources>
+                        <ResourceDictionary>
+                            <x:Double x:Key="SettingsCardWrapThreshold">476</x:Double>
+                            <x:Double x:Key="SettingsCardWrapNoIconThreshold">286</x:Double>
+                        </ResourceDictionary>
+                    </ui:SettingsCard.Resources>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -111,6 +159,12 @@
                     </Grid>
                 </ui:SettingsCard>
                 <ui:SettingsCard Header="{Binding PromptBoard, Source={x:Static ca:Localized.Current}}">
+                    <ui:SettingsCard.Resources>
+                        <ResourceDictionary>
+                            <x:Double x:Key="SettingsCardWrapThreshold">476</x:Double>
+                            <x:Double x:Key="SettingsCardWrapNoIconThreshold">286</x:Double>
+                        </ResourceDictionary>
+                    </ui:SettingsCard.Resources>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -127,6 +181,12 @@
                     </Grid>
                 </ui:SettingsCard>
                 <ui:SettingsCard Header="{Binding PromptTransfer, Source={x:Static ca:Localized.Current}}">
+                    <ui:SettingsCard.Resources>
+                        <ResourceDictionary>
+                            <x:Double x:Key="SettingsCardWrapThreshold">476</x:Double>
+                            <x:Double x:Key="SettingsCardWrapNoIconThreshold">286</x:Double>
+                        </ResourceDictionary>
+                    </ui:SettingsCard.Resources>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -146,6 +206,12 @@
         </ui:SettingsExpander>
 
         <ui:SettingsCard Header="{Binding ConfirmMode, Source={x:Static ca:Localized.Current}}">
+                    <ui:SettingsCard.Resources>
+                        <ResourceDictionary>
+                            <x:Double x:Key="SettingsCardWrapThreshold">476</x:Double>
+                            <x:Double x:Key="SettingsCardWrapNoIconThreshold">286</x:Double>
+                        </ResourceDictionary>
+                    </ui:SettingsCard.Resources>
             <ui:SettingsCard.HeaderIcon>
                 <ui:FontIcon Icon="{x:Static ui:SegoeFluentIcons.Shield}" />
             </ui:SettingsCard.HeaderIcon>
@@ -163,6 +229,12 @@
                                       Toggled="VoiceCard_Toggled" />
 
         <ui:SettingsCard Header="{Binding WakeWord, Source={x:Static ca:Localized.Current}}">
+                    <ui:SettingsCard.Resources>
+                        <ResourceDictionary>
+                            <x:Double x:Key="SettingsCardWrapThreshold">476</x:Double>
+                            <x:Double x:Key="SettingsCardWrapNoIconThreshold">286</x:Double>
+                        </ResourceDictionary>
+                    </ui:SettingsCard.Resources>
             <ui:SettingsCard.HeaderIcon>
                 <ui:FontIcon Icon="{x:Static ui:SegoeFluentIcons.Message}" />
             </ui:SettingsCard.HeaderIcon>
