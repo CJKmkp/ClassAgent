@@ -113,9 +113,22 @@ jobs:
           # System.Speech is a plugin-private runtime dependency. The host does not
           # provide it, so it must be shipped in the .icpx package beside the plugin.
           $speechCandidates = @(Get-ChildItem $outDir -Recurse -File -Filter "System.Speech.dll" |
-            Sort-Object @{ Expression = { if ($_.FullName -like "*\\runtimes\\win\\lib\\*") { 0 } else { 1 } } }, FullName)
+            Sort-Object @{ Expression = { if ($_.FullName -match '[\\/]runtimes[\\/]win[\\/]lib[\\/]') { 0 } else { 1 } } }, FullName)
+
+          # Some SDK/package combinations record the runtime asset in deps.json
+          # but do not copy it to the project output. Fall back to the restored
+          # NuGet package cache instead of failing to produce an otherwise valid package.
           if (-not $speechCandidates) {
-            throw "缺少插件运行时依赖：System.Speech.dll（已搜索 $outDir 及其子目录）"
+            $nugetRoot = $env:NUGET_PACKAGES
+            if (-not $nugetRoot) { $nugetRoot = Join-Path $env:USERPROFILE ".nuget\\packages" }
+            $speechPackageRoot = Join-Path $nugetRoot "system.speech"
+            if (Test-Path $speechPackageRoot) {
+              $speechCandidates = @(Get-ChildItem $speechPackageRoot -Recurse -File -Filter "System.Speech.dll" |
+                Sort-Object FullName)
+            }
+          }
+          if (-not $speechCandidates) {
+            throw "缺少插件运行时依赖：System.Speech.dll（已搜索 $outDir 和 NuGet system.speech 缓存）"
           }
           $speech = $speechCandidates[0].FullName
           Copy-Item $speech (Join-Path $staging "System.Speech.dll")
