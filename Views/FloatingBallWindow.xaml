@@ -17,6 +17,17 @@
         Height="58"
         SnapsToDevicePixels="True"
         UseLayoutRounding="True">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- This plugin window must load the iNKORE dictionaries itself;
+                     the host application does not own the plugin's resource setup. -->
+                <ui:ThemeResources />
+                <ui:XamlControlsResources />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+
     <Border x:Name="RootBorder"
             Background="{DynamicResource FloatingBarBackgroundBrush}"
             BorderBrush="{DynamicResource FloatingBarBorderBrush}"
