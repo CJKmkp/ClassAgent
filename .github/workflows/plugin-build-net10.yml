@@ -109,6 +109,43 @@ jobs:
           Copy-Item $manifestPath (Join-Path $staging "manifest.json")
           Copy-Item (Join-Path $outDir $entrance) (Join-Path $staging $entrance)
           Copy-Item (Join-Path $outDir $deps) (Join-Path $staging $deps)
+
+          # Package every plugin-private managed runtime assembly. The .deps.json
+          # contains references to NuGet assemblies (for example iNKORE UI), but
+          # the host plugin loader does not probe the NuGet cache. Ship the DLLs
+          # beside the plugin entry assembly so WPF BAML can resolve them.
+          $runtimeAssemblies = @(Get-ChildItem $outDir -File -Filter "*.dll" |
+            Where-Object {
+              $_.Name -notin @("InkCanvas.PluginSdk.dll", "InkCanvas.Controls.dll")
+            } | Sort-Object FullName)
+
+          foreach ($assembly in $runtimeAssemblies) {
+            $destination = Join-Path $staging $assembly.Name
+            if (Test-Path $destination) { continue }
+            Copy-Item $assembly.FullName $destination
+          }
+
+          # System.Speech may be represented as a NuGet runtime asset without
+          # being copied to the build output by some SDK/package combinations.
+          if (-not (Test-Path (Join-Path $staging "System.Speech.dll"))) {
+            $nugetRoot = $env:NUGET_PACKAGES
+            if (-not $nugetRoot) { $nugetRoot = Join-Path $env:USERPROFILE ".nuget\\packages" }
+            $speechPackageRoot = Join-Path $nugetRoot "system.speech"
+            $speech = Get-ChildItem $speechPackageRoot -Recurse -File -Filter "System.Speech.dll" |
+              Sort-Object FullName | Select-Object -First 1
+            if (-not $speech) {
+              throw "缺少插件运行时依赖：System.Speech.dll"
+            }
+            Copy-Item $speech.FullName (Join-Path $staging "System.Speech.dll")
+          }
+
+          $requiredRuntimeAssemblies = @("System.Speech.dll", "iNKORE.UI.WPF.Modern.Controls.dll")
+          foreach ($assemblyName in $requiredRuntimeAssemblies) {
+            if (-not (Test-Path (Join-Path $staging $assemblyName))) {
+              throw "插件包缺少必需运行时程序集：$assemblyName"
+            }
+          }
+
           $icon = Join-Path $outDir "icon.png"
           if (Test-Path $icon) { Copy-Item $icon (Join-Path $staging "icon.png") }
 
@@ -120,12 +157,11 @@ jobs:
           $zip = [System.IO.Compression.ZipFile]::OpenRead($icpxPath)
           try { $entries = @($zip.Entries | ForEach-Object { $_.FullName }) }
           finally { $zip.Dispose() }
-          $expected = @("manifest.json", $entrance, $deps)
-          if (Test-Path (Join-Path $staging "icon.png")) { $expected += "icon.png" }
-          $unexpected = $entries | Where-Object { $_ -notin $expected }
-          if ($unexpected) { throw "包内出现意外文件：$($unexpected -join ', ')" }
-          $missing = $expected | Where-Object { $_ -notin $entries }
-          if ($missing) { throw "包内缺少文件：$($missing -join ', ')" }
+          $expected = @(Get-ChildItem $staging -File | ForEach-Object { $_.Name } | Sort-Object)
+          $actual = @($entries | Sort-Object)
+          if (($expected -join "|") -ne ($actual -join "|")) {
+            throw "包内容与 staging 不一致。Expected=[$($expected -join ', ')]; Actual=[$($actual -join ', ')]"
+          }
           $hash = (Get-FileHash $icpxPath -Algorithm SHA256).Hash.ToLower()
           "icpx_path=$icpxName" >> $env:GITHUB_OUTPUT
           "sha256=$hash" >> $env:GITHUB_OUTPUT

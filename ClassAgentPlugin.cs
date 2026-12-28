@@ -304,11 +304,22 @@ namespace ClassAgent
 
         private void CreateWindows()
         {
-            AgentWindow = new AgentWindow { Plugin = this, ShowInTaskbar = true };
-            AgentWindow.Hide();
-            FloatingBall = new FloatingBallWindow { Plugin = this };
-            FloatingBall.Loaded += (_, __) => _theme?.ApplyThemeToElement(FloatingBall);
-            FloatingBall.Show();
+            try
+            {
+                AgentWindow = new AgentWindow { Plugin = this, ShowInTaskbar = true };
+                AgentWindow.Hide();
+                FloatingBall = new FloatingBallWindow { Plugin = this };
+                FloatingBall.Loaded += (_, __) => _theme?.ApplyThemeToElement(FloatingBall);
+                FloatingBall.Show();
+            }
+            catch (Exception ex)
+            {
+                // XamlParseException frequently wraps the real cause in InnerException.
+                // Preserve the full chain in the plugin log rather than only the outer
+                // "setting connectionId" message emitted by PluginManager.
+                LogError("ClassAgent window creation failed: " + ex, ex);
+                throw;
+            }
         }
 
         private void RegisterToolbar(IPluginHost host)
