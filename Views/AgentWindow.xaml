@@ -19,7 +19,16 @@
         Background="{DynamicResource FloatingBarBackgroundBrush}"
         Closing="Window_Closing">
     <Window.Resources>
-        <Style x:Key="IconButtonStyle" TargetType="Button">
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- A plugin has no App.xaml of its own. Scope iNKORE theme resources
+                     to this window so controls such as SettingsCard can resolve them
+                     without modifying the host application's global resources. -->
+                <ui:ThemeResources />
+                <ui:XamlControlsResources />
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style x:Key="IconButtonStyle" TargetType="Button">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="BorderThickness" Value="0" />
@@ -49,7 +58,8 @@
         </Style>
         <Style x:Key="AccentIconButtonStyle" TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
             <Setter Property="Foreground" Value="{DynamicResource AccentFillColorPrimaryBrush}" />
-        </Style>
+            </Style>
+        </ResourceDictionary>
     </Window.Resources>
 
     <ui:NavigationView x:Name="NavigationViewRoot"
