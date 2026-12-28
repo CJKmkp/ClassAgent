@@ -314,6 +314,7 @@ namespace ClassAgent.Agent
                 canvasSizeAvailable = canvasWidth.HasValue && canvasHeight.HasValue,
                 strokeCount = context.CanvasInk.GetStrokes()?.Count ?? 0,
                 isPenMode = context.CanvasInk.IsPenMode,
+                currentTool = context.CanvasInk.CurrentTool.ToString(),
                 isPageFrozen = context.CanvasInk.IsPageFrozen,
                 currentWhiteboardPage = context.CanvasInk.CurrentWhiteboardPage,
                 whiteboardPageCount = context.CanvasInk.WhiteboardPageCount
@@ -377,7 +378,13 @@ namespace ClassAgent.Agent
                 var position = new Point(
                     Math.Max(0, (canvasSize.Width - element.Width) / 2),
                     Math.Max(0, (canvasSize.Height - element.Height) / 2));
-                return context.CanvasElements.InsertElement(element, position);
+                if (!context.CanvasElements.InsertElement(element, position))
+                    return false;
+
+                // API 1.15.0: let the host own selection handles and transform controls.
+                if (!context.CanvasElements.TrySelectElement(element, showTransformControls: true))
+                    context.Log?.Invoke("SVG text was inserted, but the host could not select the canvas element.");
+                return true;
             }, DispatcherPriority.Normal, cancellationToken).Task.ConfigureAwait(false);
 
             if (!inserted)

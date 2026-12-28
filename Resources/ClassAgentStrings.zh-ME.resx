@@ -93,4 +93,6 @@
   <data name="Window_TransferToWhiteboard" xml:space="preserve"><value>截取題目並遷移到白板</value></data>
   <data name="Window_TransferHint" xml:space="preserve"><value>自動截取目前題目，進入白板並插入為可縮放的題目圖片。</value></data>
   <data name="Window_TransferFailed" xml:space="preserve"><value>題目遷移到白板失敗</value></data>
+  <data name="Window_Archive" xml:space="preserve"><value>封存聊天</value></data>
+  <data name="Window_Archived" xml:space="preserve"><value>已封存至聊天記錄</value></data>
 </root>

@@ -60,6 +60,14 @@ namespace ClassAgent.Config
         }
     }
 
+    public sealed class ChatHistoryMessage
+    {
+        public string Label { get; set; } = "";
+        public bool IsUser { get; set; }
+        public string Text { get; set; } = "";
+        public string Thinking { get; set; } = "";
+    }
+
     public sealed class ChatHistoryEntry
     {
         public string Id { get; set; } = Guid.NewGuid().ToString("N");
@@ -68,6 +76,7 @@ namespace ClassAgent.Config
         public string Response { get; set; } = "";
         public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
         public bool IncludedScreen { get; set; }
+        public List<ChatHistoryMessage> Messages { get; set; } = new List<ChatHistoryMessage>();
     }
 
     public sealed class AgentConfig
@@ -109,6 +118,11 @@ namespace ClassAgent.Config
             foreach (var provider in Providers)
             {
                 if (provider.Models == null) provider.Models = new List<string>();
+            }
+            foreach (var entry in History)
+            {
+                if (entry != null && entry.Messages == null)
+                    entry.Messages = new List<ChatHistoryMessage>();
             }
             if (Providers.Count == 0)
             {
@@ -182,6 +196,77 @@ namespace ClassAgent.Config
 
         public ProviderConfig GetCurrentProvider()
             => Current.CurrentProvider;
+
+        public ChatHistoryEntry ArchiveConversation(string existingEntryId,
+            IList<ChatHistoryMessage> messages, bool includedScreen)
+        {
+            Current.EnsureProvider();
+            var archivedMessages = new List<ChatHistoryMessage>();
+            if (messages != null)
+            {
+                foreach (var message in messages)
+                {
+                    if (message == null
+                        || (string.IsNullOrWhiteSpace(message.Text) && string.IsNullOrWhiteSpace(message.Thinking)))
+                        continue;
+
+                    archivedMessages.Add(new ChatHistoryMessage
+                    {
+                        Label = message.Label ?? "",
+                        IsUser = message.IsUser,
+                        Text = message.Text ?? "",
+                        Thinking = message.Thinking ?? ""
+                    });
+                }
+            }
+            if (archivedMessages.Count == 0) return null;
+
+            ChatHistoryEntry existing = null;
+            if (!string.IsNullOrWhiteSpace(existingEntryId))
+            {
+                foreach (var item in Current.History)
+                {
+                    if (item != null && string.Equals(item.Id, existingEntryId, StringComparison.Ordinal))
+                    {
+                        existing = item;
+                        break;
+                    }
+                }
+            }
+
+            var prompts = new List<string>();
+            var responses = new List<string>();
+            foreach (var message in archivedMessages)
+            {
+                if (string.IsNullOrWhiteSpace(message.Text)) continue;
+                if (message.IsUser) prompts.Add(message.Text.Trim());
+                else responses.Add(message.Text.Trim());
+            }
+
+            var prompt = string.Join(Environment.NewLine + Environment.NewLine, prompts);
+            var response = string.Join(Environment.NewLine + Environment.NewLine, responses);
+            var titleSource = prompts.Count > 0 ? prompts[0] : response;
+            var title = (titleSource ?? "").Replace("\r", " ").Replace("\n", " ").Trim();
+            if (title.Length > 80) title = title.Substring(0, 80) + "…";
+
+            var entry = new ChatHistoryEntry
+            {
+                Id = existing?.Id ?? Guid.NewGuid().ToString("N"),
+                Title = title,
+                Prompt = prompt,
+                Response = response,
+                CreatedAt = existing?.CreatedAt ?? DateTimeOffset.UtcNow,
+                IncludedScreen = includedScreen || (existing?.IncludedScreen ?? false),
+                Messages = archivedMessages
+            };
+
+            if (existing != null) Current.History.Remove(existing);
+            Current.History.Insert(0, entry);
+            if (Current.History.Count > 50)
+                Current.History.RemoveRange(50, Current.History.Count - 50);
+            Save();
+            return entry;
+        }
 
         public void AddHistory(string prompt, string response, bool includedScreen)
         {

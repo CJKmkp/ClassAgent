@@ -231,10 +231,9 @@ namespace ClassAgent
                 ConfirmMutationAsync = ConfirmMutationAsync,
                 Log = Log
             };
-            var run = await _orchestrator.RunAsync(client, ConfigStore.Current,
+            await _orchestrator.RunAsync(client, ConfigStore.Current,
                 AgentMessage.User(parts), _toolRegistry, context,
                 _requestCancellation.Token, onText, onThinking, onTool).ConfigureAwait(false);
-            ConfigStore.AddHistory(prompt, run.Text, includeScreen);
         }
 
         public async Task<(bool Success, string Message)> TestConnectionAsync()

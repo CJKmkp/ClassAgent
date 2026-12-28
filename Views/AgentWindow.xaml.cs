@@ -1,5 +1,6 @@
 using System;
 using System.Collections.ObjectModel;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Threading;
 using System.Threading.Tasks;
@@ -19,6 +20,9 @@ namespace ClassAgent.Views
         private readonly ObservableCollection<ChatLine> _lines = new ObservableCollection<ChatLine>();
         private CancellationTokenSource _sendCancellation;
         private bool _allowClose;
+        private bool _isSending;
+        private bool _chatIncludedScreen;
+        private string _loadedHistoryEntryId;
         private ChatLine _assistantLine;
 
         public ClassAgentPlugin Plugin { get; set; }
@@ -27,6 +31,7 @@ namespace ClassAgent.Views
         {
             InitializeComponent();
             MessageList.ItemsSource = _lines;
+            UpdateArchiveButtonState();
             Loaded += AgentWindow_Loaded;
         }
 
@@ -35,11 +40,24 @@ namespace ClassAgent.Views
             if (Plugin != null)
             {
                 ModelText.Text = Plugin.ConfigStore?.Current?.CurrentProvider?.Model ?? "";
-                SettingsContent.Content = Plugin.GetSettingsView();
+                if (Plugin.GetSettingsView() is SettingsView settingsView)
+                {
+                    settingsView.ModelChanged -= OnModelChanged;
+                    settingsView.ModelChanged += OnModelChanged;
+                    SettingsContent.Content = settingsView;
+                }
                 HistoryList.ItemsSource = Plugin.ConfigStore?.Current?.History;
                 UpdateHistoryEmptyState();
             }
             NavigationViewRoot.SelectedItem = ChatNavigationItem;
+        }
+
+        private void OnModelChanged(string model)
+        {
+            if (Dispatcher.CheckAccess())
+                ModelText.Text = model ?? "";
+            else
+                Dispatcher.BeginInvoke(new Action(() => ModelText.Text = model ?? ""));
         }
 
         public void FocusInput()
@@ -83,7 +101,11 @@ namespace ClassAgent.Views
         private async Task SendCurrentPromptAsync()
         {
             var prompt = InputBox.Text?.Trim();
-            if (string.IsNullOrWhiteSpace(prompt) || Plugin == null) return;
+            if (string.IsNullOrWhiteSpace(prompt) || Plugin == null || _isSending) return;
+            var includeScreen = IncludeScreenCheckBox.IsChecked == true;
+            _chatIncludedScreen |= includeScreen;
+            _isSending = true;
+            UpdateArchiveButtonState();
             InputBox.Clear();
             AddLine(Strings.Get("Window_Send"), prompt, true);
             _assistantLine = new ChatLine { Label = Strings.Get("Plugin_Name"), IsUser = false };
@@ -99,7 +121,7 @@ namespace ClassAgent.Views
             SetStatus(Strings.Get("Window_Streaming"));
             try
             {
-                await Plugin.SendPromptAsync(prompt, IncludeScreenCheckBox.IsChecked == true,
+                await Plugin.SendPromptAsync(prompt, includeScreen,
                     AppendAssistantText,
                     AppendAssistantThinking,
                     SetStatus,
@@ -117,10 +139,11 @@ namespace ClassAgent.Views
             }
             finally
             {
-                RefreshHistory();
+                _isSending = false;
                 InputBox.IsEnabled = true;
                 StopButton.Visibility = Visibility.Collapsed;
                 SendButton.Visibility = Visibility.Visible;
+                UpdateArchiveButtonState();
             }
         }
 
@@ -132,6 +155,7 @@ namespace ClassAgent.Views
                 if (_assistantLine == null) return;
                 _assistantLine.Text += value;
                 ScrollMessagesToEnd();
+                UpdateArchiveButtonState();
             }));
         }
 
@@ -143,6 +167,7 @@ namespace ClassAgent.Views
                 if (_assistantLine == null) return;
                 _assistantLine.Thinking += value;
                 ScrollMessagesToEnd();
+                UpdateArchiveButtonState();
             }));
         }
 
@@ -158,6 +183,7 @@ namespace ClassAgent.Views
         {
             _lines.Add(new ChatLine { Label = label, Text = text ?? "", IsUser = isUser });
             ScrollMessagesToEnd();
+            UpdateArchiveButtonState();
         }
 
         private void ScrollMessagesToEnd()
@@ -168,9 +194,34 @@ namespace ClassAgent.Views
             if (!(HistoryList.SelectedItem is ChatHistoryEntry entry)) return;
             _lines.Clear();
             _assistantLine = null;
-            AddLine(Strings.Get("Window_Send"), entry.Prompt, true);
-            if (!string.IsNullOrWhiteSpace(entry.Response))
-                AddLine(Strings.Get("Plugin_Name"), entry.Response, false);
+            _loadedHistoryEntryId = entry.Id;
+            _chatIncludedScreen = entry.IncludedScreen;
+            if (entry.Messages != null && entry.Messages.Count > 0)
+            {
+                foreach (var message in entry.Messages)
+                {
+                    if (message == null) continue;
+                    var line = new ChatLine
+                    {
+                        Label = message.Label ?? "",
+                        IsUser = message.IsUser,
+                        Text = message.Text ?? "",
+                        Thinking = message.Thinking ?? ""
+                    };
+                    _lines.Add(line);
+                    if (!line.IsUser) _assistantLine = line;
+                }
+            }
+            else
+            {
+                AddLine(Strings.Get("Window_Send"), entry.Prompt, true);
+                if (!string.IsNullOrWhiteSpace(entry.Response))
+                {
+                    AddLine(Strings.Get("Plugin_Name"), entry.Response, false);
+                    _assistantLine = _lines[_lines.Count - 1];
+                }
+            }
+            UpdateArchiveButtonState();
             HistoryList.SelectedItem = null;
             NavigationViewRoot.SelectedItem = ChatNavigationItem;
         }
@@ -207,10 +258,65 @@ namespace ClassAgent.Views
             SetStatus(success ? Strings.Get("Window_Inserted") : Strings.Get("Window_TransferFailed"));
         }
 
+        private void ArchiveButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (_isSending || Plugin?.ConfigStore == null || _lines.Count == 0) return;
+
+            var messages = new List<ChatHistoryMessage>();
+            foreach (var line in _lines)
+            {
+                if (line == null
+                    || (string.IsNullOrWhiteSpace(line.Text) && string.IsNullOrWhiteSpace(line.Thinking)))
+                    continue;
+
+                messages.Add(new ChatHistoryMessage
+                {
+                    Label = line.Label ?? "",
+                    IsUser = line.IsUser,
+                    Text = line.Text ?? "",
+                    Thinking = line.Thinking ?? ""
+                });
+            }
+
+            var entry = Plugin.ConfigStore.ArchiveConversation(
+                _loadedHistoryEntryId, messages, _chatIncludedScreen);
+            if (entry == null) return;
+
+            _lines.Clear();
+            _assistantLine = null;
+            _loadedHistoryEntryId = null;
+            _chatIncludedScreen = false;
+            InputBox.Clear();
+            RefreshHistory();
+            UpdateArchiveButtonState();
+            NavigationViewRoot.SelectedItem = HistoryNavigationItem;
+            SetStatus(Strings.Get("Window_Archived"));
+        }
+
+        private void UpdateArchiveButtonState()
+        {
+            if (ArchiveButton == null) return;
+            var hasContent = false;
+            foreach (var line in _lines)
+            {
+                if (line != null && (!string.IsNullOrWhiteSpace(line.Text)
+                    || !string.IsNullOrWhiteSpace(line.Thinking)))
+                {
+                    hasContent = true;
+                    break;
+                }
+            }
+            ArchiveButton.IsEnabled = !_isSending && hasContent;
+            if (ClearButton != null) ClearButton.IsEnabled = !_isSending;
+        }
+
         private void ClearButton_Click(object sender, RoutedEventArgs e)
         {
             _lines.Clear();
             _assistantLine = null;
+            _loadedHistoryEntryId = null;
+            _chatIncludedScreen = false;
+            UpdateArchiveButtonState();
         }
 
         private void InputBox_KeyDown(object sender, KeyEventArgs e)

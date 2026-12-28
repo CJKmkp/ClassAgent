@@ -94,6 +94,7 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock x:Name="ModelText"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}"
@@ -101,7 +102,13 @@
                     <CheckBox x:Name="IncludeScreenCheckBox" Grid.Column="1"
                               Content="{Binding Capture, Source={x:Static ca:Localized.Current}}"
                               Margin="12,0,10,0" VerticalAlignment="Center" />
-                    <Button x:Name="ClearButton" Grid.Column="2"
+                    <Button x:Name="ArchiveButton" Grid.Column="2"
+                            Style="{StaticResource IconButtonStyle}"
+                            Click="ArchiveButton_Click"
+                            ToolTip="{Binding Archive, Source={x:Static ca:Localized.Current}}">
+                        <ui:FontIcon Icon="{x:Static ui:SegoeFluentIcons.Folder}" />
+                    </Button>
+                    <Button x:Name="ClearButton" Grid.Column="3"
                             Style="{StaticResource IconButtonStyle}"
                             Click="ClearButton_Click"
                             ToolTip="{Binding Clear, Source={x:Static ca:Localized.Current}}">
