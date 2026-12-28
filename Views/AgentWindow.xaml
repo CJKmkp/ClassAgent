@@ -106,7 +106,7 @@
                             Style="{StaticResource IconButtonStyle}"
                             Click="ArchiveButton_Click"
                             ToolTip="{Binding Archive, Source={x:Static ca:Localized.Current}}">
-                        <ui:FontIcon Icon="{x:Static ui:SegoeFluentIcons.Archive}" />
+                        <ui:FontIcon Icon="{x:Static ui:SegoeFluentIcons.Folder}" />
                     </Button>
                     <Button x:Name="ClearButton" Grid.Column="3"
                             Style="{StaticResource IconButtonStyle}"
